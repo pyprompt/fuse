@@ -1,0 +1,16 @@
+[project]
+name = "2048"
+version = "0.1.0"
+description = ""
+readme = "README.md"
+requires-python = ">=3.15"
+dependencies = []
+
+# pyprompt-sdk's stubs and `pyprompt run` for other editors; the app has its own.
+[dependency-groups]
+dev = ["pyprompt-sdk>=2.5.2"]
+
+[tool.pyprompt]
+requires-version = ">=2.5.2"
+color = "orange"
+icon = "app.dashed"
