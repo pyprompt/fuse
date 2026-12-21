@@ -13,4 +13,5 @@ dev = ["pyprompt-sdk>=2.5.1"]
 requires-version = ">=2.5.1"
 color = "purple"
 icon = "appicon.png"
+name = "FUSE 2048"
 platforms = ["ios"]
