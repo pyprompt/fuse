@@ -4,7 +4,7 @@ import asyncio
 
 from views import *
 
-from _2048 import metal
+from _2048 import lighting, metal
 from _2048.game import BONUS_STREAK, GOAL, SIDE, Game
 from _2048.lighting import animated_edges, burst, flash, illuminate, night_sky
 from _2048.sound import SoundBank
@@ -64,19 +64,22 @@ class Console:
         self.pieces: dict[int, Transform] = {}
         self.sounds = SoundBank()
         self.speaker = Button(self.sound_icon(), self.toggle_sound)
-        self.frame = illuminate(picture(metal.chassis()), 0.0)
-        self.logo = illuminate(picture(metal.logo()), 2.0)
+        self.wand = Button(self.effects_icon(), self.toggle_effects)
         self.effects = ZStack()
-        self.pan = Pan(self.frame.overlay(SizeContainer(ZStack(self.tiles, self.effects))))
-        self.sky = night_sky()
+        self.board = SizeContainer(ZStack(self.tiles, self.effects))
+        self.pan = Pan(self.board)
+        self.crest = ZStack()
+        self.backdrop = ZStack()
         self.content = self.build_layout()
+        self.light()
         self.refresh()
 
     def build_layout(self) -> View:
         """Compose the screen once. Only the board and readouts change per turn."""
         header = HStack(
-            self.logo.size(width=184, height=48).shadow(4, '#000000cc', y=4),
+            self.crest,
             Spacer(),
+            self.wand,
             self.speaker,
             Button(Image.system('questionmark.circle').font('title2').foreground(SILVER).padding(9), self.help),
         )
@@ -107,8 +110,7 @@ class Console:
             deck,
             spacing=20,
         ).size(max_width=430).padding(16)
-        background = animated_edges(self.sky).ignores_safe_area()
-        return ZStack(background, layout).button_style('plain').on_appear(self.poll)
+        return ZStack(self.backdrop.ignores_safe_area(), layout).button_style('plain').on_appear(self.poll)
 
     def sound_icon(self) -> View:
         symbol = 'speaker.wave.2.fill' if self.sounds.enabled else 'speaker.slash.fill'
@@ -117,6 +119,29 @@ class Console:
     def toggle_sound(self) -> None:
         self.sounds.toggle()
         self.speaker.label = self.sound_icon()
+
+    def effects_icon(self) -> View:
+        color = MINT if lighting.library is not None else '#6b6d99'
+        return Image.system('sparkles').font('headline').foreground(color).size(width=44, height=44)
+
+    def toggle_effects(self) -> None:
+        wanted = lighting.library is None
+        lighting.toggle_effects()
+        self.wand.label = self.effects_icon()
+        self.light()
+        failed = wanted and lighting.library is None
+        self.refresh("This device can't draw the effects" if failed else self.status.text)
+
+    def light(self) -> None:
+        """Wrap the logo, board and sky in Metal effects, or show them plain."""
+        self.frame = illuminate(picture(metal.chassis()), 0.0)
+        self.logo = illuminate(picture(metal.logo()), 2.0)
+        self.sky = night_sky()
+        self.pan.content = self.frame.overlay(self.board)
+        self.crest.content.clear()
+        self.crest.content.append(self.logo.size(width=184, height=48).shadow(4, '#000000cc', y=4))
+        self.backdrop.content.clear()
+        self.backdrop.content.append(animated_edges(self.sky).ignores_safe_area())
 
     def merge_tile(self, dest: int, bonus: bool) -> None:
         """Keep the first tile's position animation, replacing only its face."""
