@@ -1,16 +1,16 @@
 [project]
-name = "2048"
+name = "FUSE 2048"
 version = "0.1.0"
 description = "FUSE is a night-sky take on 2048. Swipe to merge matching tiles, build streaks, and earn bonus tiles under an animated aurora."
 readme = "README.md"
 requires-python = ">=3.15"
 dependencies = []
 
-# pyprompt-sdk's stubs and `pyprompt run` for other editors; the app has its own.
 [dependency-groups]
-dev = ["pyprompt-sdk>=2.5.2"]
+dev = ["pyprompt-sdk>=2.5.1"]
 
 [tool.pyprompt]
-requires-version = ">=2.5.2"
+requires-version = ">=2.5.1"
 color = "purple"
 icon = "appicon.png"
+platforms = ["ios"]
