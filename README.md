@@ -78,7 +78,7 @@ flowchart TD
     Screen --> Layout["VStack · game controls and board"]
     Sky --> Base["Night sky · bonus and win pulses"]
     Sky --> Edges["Top and bottom ribbons · continuous motion"]
-    Layout --> Header["Logo, sound, help and score gauges"]
+    Layout --> Header["Logo, effects, sound, help and score gauges"]
     Layout --> Board["Pan · swipe area"]
     Layout --> Footer["Streak meter, Undo and New game"]
     Board --> Frame["Board image with empty slots"]
@@ -93,7 +93,7 @@ flowchart TD
 | Responsive layout | [`build_layout()` and `offset()`](src/_2048/content_view.py) | `Percent` turns artwork dimensions into offsets relative to the board, not the phone screen. |
 | Generated artwork | [`tile()` and `chassis()`](src/_2048/metal.py) | Pillow draws gradients, masks and numbers. `lru_cache` saves the PNG for each tile value so repeated tiles need no redrawing. |
 | Animation and performance | [`animated_edges()`, `burst()` and `flash()`](src/_2048/lighting.py) | Only the two sky bands animate continuously. Bursts are short-lived and capped at three. The game still displays its artwork without Metal. |
-| GPU effects | [`ribbon`, `aurora`, `forgeLight` and `impact`](src/_2048/effects.metal) | Compare `time` for continuous movement with `progress` for a pulse triggered by gameplay. |
+| GPU effects | [`ribbon`, `aurora`, `forgeLight` and `impact`](src/_2048/effects.metal) | Effects start off. Tap the sparkles button to turn them on, then compare `time` for continuous movement with `progress` for a pulse triggered by gameplay. |
 | Synthesized sound | [`render()` and `SoundBank`](src/_2048/sound.py) | Python mixes sine waves into WAV data. Players are prepared at startup and reused for moves, merges and wins. |
 
 ## 4. Small experiments
