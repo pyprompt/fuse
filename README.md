@@ -74,7 +74,7 @@ The new tile spawns randomly, but it has no source and therefore never appears i
 
 ```mermaid
 flowchart TD
-    Screen["ZStack · back to front"] --> Sky["Background"]
+    Screen["Window"] --> Sky["Background · fills the window"]
     Screen --> Layout["VStack · game controls and board"]
     Sky --> Base["Night sky · bonus and win pulses"]
     Sky --> Edges["Top and bottom ribbons · continuous motion"]

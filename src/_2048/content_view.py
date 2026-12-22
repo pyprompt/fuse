@@ -110,7 +110,8 @@ class Console:
             deck,
             spacing=20,
         ).size(max_width=430).padding(16)
-        return ZStack(self.backdrop.ignores_safe_area(), layout).button_style('plain').on_appear(self.poll)
+        # The last background() fills the window, under its bars, and stays put while the game scrolls.
+        return layout.button_style('plain').on_appear(self.poll).background(self.backdrop)
 
     def sound_icon(self) -> View:
         symbol = 'speaker.wave.2.fill' if self.sounds.enabled else 'speaker.slash.fill'
@@ -141,7 +142,7 @@ class Console:
         self.crest.content.clear()
         self.crest.content.append(self.logo.size(width=184, height=48).shadow(4, '#000000cc', y=4))
         self.backdrop.content.clear()
-        self.backdrop.content.append(animated_edges(self.sky).ignores_safe_area())
+        self.backdrop.content.append(animated_edges(self.sky))
 
     def merge_tile(self, dest: int, bonus: bool) -> None:
         """Keep the first tile's position animation, replacing only its face."""
