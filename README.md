@@ -32,10 +32,9 @@ sequenceDiagram
     participant Game as Game.slide
     participant Audio as SoundBank
     participant Board as Board views
-    User->>Pan: Drag a finger
-    UI->>Pan: Read translation and accumulated delta
-    Pan-->>UI: dx, dy
-    UI->>UI: At 18 points, choose the dominant axis
+    User->>Pan: Drag a finger and lift it
+    Pan->>UI: on_end(translation)
+    UI->>UI: From 18 points, choose the dominant axis
     UI->>Game: slide(vertical, reverse)
     alt Nothing moved
         Game-->>UI: Same snapshot and empty paths
@@ -52,7 +51,7 @@ sequenceDiagram
     end
 ```
 
-Start with `Console.poll()`. It uses `asyncio` to yield between gesture checks and accepts at most one move per drag. `Console.move()` chooses the direction. On the Mac, or with a keyboard, `on_key()` calls `Console.press()`, which makes the same move. In `Game.slide()`, `line_indices()` visits each row or column from the destination edge, so **one merge algorithm handles all four directions**.
+Start with `Console.swipe()`. `Pan` calls it once for each drag, with how far the finger moved, when it lifts. `Console.move()` chooses the direction. On the Mac, or with a keyboard, `on_key()` calls `Console.press()`, which makes the same move. In `Game.slide()`, `line_indices()` visits each row or column from the destination edge, so **one merge algorithm handles all four directions**.
 
 ### Try the rules without the UI
 

@@ -1,6 +1,5 @@
-"""FUSE screen. Follow Console.poll or press → move → Game.slide → refresh for one turn."""
+"""FUSE screen. Follow Console.swipe or press → move → Game.slide → refresh for one turn."""
 
-import asyncio
 import platform
 
 from views import *
@@ -63,7 +62,6 @@ class Console:
         self.history: list[Game] = []
         self.best = 0
         self.paused = False
-        self.running = False
         self.score = Text('0')
         self.record = Text('0')
         self.status = Text('')
@@ -79,7 +77,7 @@ class Console:
         self.frame = illuminate(picture(metal.chassis()), 0.0)
         self.logo = illuminate(picture(metal.logo()), 2.0)
         self.sky = night_sky()
-        self.pan = Pan(self.frame.overlay(self.board))
+        self.pan = Pan(self.frame.overlay(self.board), on_end=self.swipe)
         self.content = self.build_layout()
         self.refresh()
 
@@ -119,7 +117,7 @@ class Console:
             spacing=20,
         ).size(max_width=WIDTH).padding(16).size(max_width=float('inf'))  # Centered, also as it scrolls.
         # The last background() fills the window, under its bars, and stays put while the game scrolls.
-        return layout.button_style('plain').on_appear(self.poll).on_key(self.press).background(animated_edges(self.sky))
+        return layout.button_style('plain').on_key(self.press).background(animated_edges(self.sky))
 
     def sound_icon(self) -> View:
         symbol = 'speaker.wave.2.fill' if self.sounds.enabled else 'speaker.slash.fill'
@@ -280,25 +278,11 @@ class Console:
         elif step := STEPS.get(key.lower()):
             self.move(*step)
 
-    async def poll(self) -> None:
-        """Handle at most one move per drag, even if the finger stays down."""
-        if self.running:
-            return
-        self.running = True
-        handled = False
-        try:
-            while True:
-                delta = self.pan.consume_delta()
-                drag = self.pan.translation
-                dx, dy = delta if drag is None else drag
-                if not self.paused and not handled and max(abs(dx),abs(dy)) >= 18:
-                    handled = True
-                    self.move(dx, dy)
-                if drag is None:
-                    handled = False
-                await asyncio.sleep(1/90)
-        finally:
-            self.running = False
+    def swipe(self, translation: Vector2) -> None:
+        """Move once a finger lifts, unless it barely moved or a dialog owns the board."""
+        dx, dy = translation
+        if not self.paused and max(abs(dx), abs(dy)) >= 18:
+            self.move(dx, dy)
 
 
 console = Console()
