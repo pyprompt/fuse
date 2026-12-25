@@ -2,14 +2,16 @@
 
 FUSE is a playable PyPrompt demo of how to turn a small Python game model into an animated app. Swipe to combine equal tiles and reach **2048**. Merge on three consecutive moves to earn a bonus **8** instead of the usual new tile.
 
-**Try it first:** Open the cloned project in PyPrompt 2.5.2 or newer and press **Run**. Swipe **up**, then tap **Undo**. Those two actions demonstrate the central design: the game keeps immutable snapshots, while the screen reuses tile views to animate changes.
+**Try it first:** Open the cloned project in PyPrompt 2.6.0 or newer and press **Run**. Swipe **up**, then tap **Undo**. Those two actions demonstrate the central design: the game keeps immutable snapshots, while the screen reuses tile views to animate changes.
+
+**On the Mac:** Move with the arrow keys or **W A S D**. In a dialog, **Return** or **Space** presses its first button, such as *Play again*.
 
 ## 1. How the app fits together
 
 ```mermaid
 flowchart TD
     Main["__main__.py · Window"] -->|presents| UI["content_view.py · Console"]
-    UI -->|apply a swipe| Rules["game.py · Game"]
+    UI -->|apply a swipe or key| Rules["game.py · Game"]
     Rules -->|new snapshot and tile paths| UI
     UI -->|draw board, tiles and logo| Art["metal.py · Pillow"]
     UI -->|apply visual effects| FX["lighting.py · ShaderLibrary"]
@@ -50,7 +52,7 @@ sequenceDiagram
     end
 ```
 
-Start with `Console.poll()`. It uses `asyncio` to yield between gesture checks and accepts at most one move per drag. `Console.move()` chooses the direction. In `Game.slide()`, `line_indices()` visits each row or column from the destination edge, so **one merge algorithm handles all four directions**.
+Start with `Console.poll()`. It uses `asyncio` to yield between gesture checks and accepts at most one move per drag. `Console.move()` chooses the direction. On the Mac, or with a keyboard, `on_key()` calls `Console.press()`, which makes the same move. In `Game.slide()`, `line_indices()` visits each row or column from the destination edge, so **one merge algorithm handles all four directions**.
 
 ### Try the rules without the UI
 
@@ -78,7 +80,7 @@ flowchart TD
     Screen --> Layout["VStack · game controls and board"]
     Sky --> Base["Night sky · bonus and win pulses"]
     Sky --> Edges["Top and bottom ribbons · continuous motion"]
-    Layout --> Header["Logo, effects, sound, help and score gauges"]
+    Layout --> Header["Logo, sound, help and score gauges"]
     Layout --> Board["Pan · swipe area"]
     Layout --> Footer["Streak meter, Undo and New game"]
     Board --> Frame["Board image with empty slots"]
@@ -93,7 +95,7 @@ flowchart TD
 | Responsive layout | [`build_layout()` and `offset()`](src/_2048/content_view.py) | `Percent` turns artwork dimensions into offsets relative to the board, not the phone screen. |
 | Generated artwork | [`tile()` and `chassis()`](src/_2048/metal.py) | Pillow draws gradients, masks and numbers. `lru_cache` saves the PNG for each tile value so repeated tiles need no redrawing. |
 | Animation and performance | [`animated_edges()`, `burst()` and `flash()`](src/_2048/lighting.py) | Only the two sky bands animate continuously. Bursts are short-lived and capped at three. The game still displays its artwork without Metal. |
-| GPU effects | [`ribbon`, `aurora`, `forgeLight` and `impact`](src/_2048/effects.metal) | Effects start off. Tap the sparkles button to turn them on, then compare `time` for continuous movement with `progress` for a pulse triggered by gameplay. |
+| GPU effects | [`ribbon`, `aurora`, `forgeLight` and `impact`](src/_2048/effects.metal) | Compare `time` for continuous movement with `progress` for a pulse triggered by gameplay. |
 | Synthesized sound | [`render()` and `SoundBank`](src/_2048/sound.py) | Python mixes sine waves into WAV data. Players are prepared at startup and reused for moves, merges and wins. |
 
 ## 4. Small experiments

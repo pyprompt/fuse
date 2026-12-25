@@ -44,10 +44,13 @@ palette = (
 
 
 def font(size: int, weight: int = 8) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    try:
-        return ImageFont.truetype('/System/Library/Fonts/Core/AvenirNext.ttc', size, index=weight)
-    except OSError:
-        return ImageFont.load_default(size)
+    # The same font on iPhone, then on the Mac.
+    for name in ('Core/AvenirNext.ttc', 'Avenir Next.ttc'):
+        try:
+            return ImageFont.truetype(f'/System/Library/Fonts/{name}', size, index=weight)
+        except OSError:
+            continue
+    return ImageFont.load_default(size)
 
 
 @lru_cache(None)

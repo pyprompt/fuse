@@ -7,11 +7,11 @@ requires-python = ">=3.15"
 dependencies = []
 
 [dependency-groups]
-dev = ["pyprompt-sdk>=2.5.1"]
+dev = ["pyprompt-sdk>=2.6.0"]
 
 [tool.pyprompt]
-requires-version = ">=2.5.2"
+requires-version = ">=2.6.0"
 color = "purple"
 icon = "appicon.png"
 name = "FUSE 2048"
-platforms = ["ios"]
+platforms = ["ios", "mac"]
