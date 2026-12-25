@@ -13,7 +13,7 @@ flowchart TD
     Main["__main__.py · Window"] -->|presents| UI["content_view.py · Console"]
     UI -->|apply a swipe or key| Rules["game.py · Game"]
     Rules -->|new snapshot and tile paths| UI
-    UI -->|draw board, tiles and logo| Art["metal.py · Pillow"]
+    UI -->|draw board, tiles and logo| Art["metal.py · images"]
     UI -->|apply visual effects| FX["lighting.py · ShaderLibrary"]
     FX -->|load shader functions| GPU["effects.metal · Metal"]
     UI -->|play a cue| Sound["sound.py · SoundBank"]
@@ -92,7 +92,7 @@ flowchart TD
 | Feature to explore | Where to look | What to notice |
 | --- | --- | --- |
 | Responsive layout | [`build_layout()` and `offset()`](src/_2048/content_view.py) | `Percent` turns artwork dimensions into offsets relative to the board, not the phone screen. |
-| Generated artwork | [`tile()` and `chassis()`](src/_2048/metal.py) | Pillow draws gradients, masks and numbers. `lru_cache` saves the PNG for each tile value so repeated tiles need no redrawing. |
+| Artwork | [`tile()` and `chassis()`](art/draw.py) | Pillow draws gradients, masks and numbers ahead of time into [`src/_2048/images`](src/_2048/images); the game only [loads the files](src/_2048/metal.py), so it starts faster and doesn't need Pillow. After a change, run `art/draw.py` in PyPrompt to write them again. |
 | Animation and performance | [`animated_edges()`, `burst()` and `flash()`](src/_2048/lighting.py) | Only the two sky bands animate continuously. Bursts are short-lived and capped at three. The game still displays its artwork without Metal. |
 | GPU effects | [`ribbon`, `aurora`, `forgeLight` and `impact`](src/_2048/effects.metal) | Compare `time` for continuous movement with `progress` for a pulse triggered by gameplay. |
 | Synthesized sound | [`render()` and `SoundBank`](src/_2048/sound.py) | Python mixes sine waves into WAV data. Players are prepared at startup and reused for moves, merges and wins. |
@@ -101,5 +101,5 @@ flowchart TD
 
 - **Game rules:** Change `BONUS_STREAK` in `game.py` to `2`. Watch the meter adapt, then update the help text to match the new rule.
 - **Animation:** Change the `animate(commit, duration=0.17)` duration in `Console.move()` to `0.5`. Follow a pair of tiles through a merge and compare it with Undo.
-- **Artwork:** Change the first gradient in `metal.py`'s `palette` and restart the app. Both starting **2** tiles share the same cached face.
+- **Artwork:** Change the first gradient in `palette` in `art/draw.py`, run that file, then the app. Both starting **2** tiles share the same image.
 - **Audio:** Change the `bonus` pitches in `SoundBank` and earn a streak. Listen for how the note order changes the cue.

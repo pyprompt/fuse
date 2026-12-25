@@ -1,4 +1,4 @@
-"""Launch FUSE, a 2048 demo with generated artwork, sound and Metal effects.
+"""Launch FUSE, a 2048 demo with drawn artwork, generated sound and Metal effects.
 
 Start with Game.slide in game.py for the rules. Console in content_view.py
 connects those rules to swipe gestures and animates the result.
