@@ -9,6 +9,7 @@ from views import *
 from _2048 import metal
 from _2048.game import BONUS_STREAK, GOAL, SIDE, Game
 from _2048.lighting import animated_edges, burst, flash, illuminate, night_sky
+from _2048.record import Record
 from _2048.sound import SoundBank
 
 MINT = '#78f6e5'
@@ -63,7 +64,7 @@ class Console:
     def __init__(self) -> None:
         self.game = Game()
         self.history: list[Game] = []
-        self.best = 0
+        self.best = Record()
         self.paused = False
         self.score = Text('0')
         self.record = Text('0')
@@ -195,11 +196,11 @@ class Console:
                 piece = surface.size(width=side, height=side).transform(offset(i % SIDE), offset(i // SIDE))
                 self.tiles.content.append(piece)
                 self.pieces[i] = piece
-        self.best = max(self.best, self.game.score)
+        self.best.update(self.game.score)
         self.score.text = str(self.game.score)
         if WATCH:
             self.window.title = self.score.text
-        self.record.text = str(self.best)
+        self.record.text = str(self.best.score)
         self.status.text = message
         for i, spark in enumerate(self.sparks):
             spark.color = MINT if i < self.game.streak else '#424566'
@@ -238,7 +239,9 @@ class Console:
         if WATCH and self.history:
             # Its toolbar has room for one button.
             buttons.insert(1, Button(control('arrow.uturn.backward', 'Undo'), self.undo))
-        self.prompt('New game?', 'Your current board will be cleared.', *buttons)
+        # The Watch has no other place for the best score, and Restart says what it's about.
+        title = f'Best: {self.best.score}' if WATCH else 'New game?'
+        self.prompt(title, 'Your current board will be cleared.', *buttons)
 
     def restore(self) -> None:
         self.close()

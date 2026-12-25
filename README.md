@@ -22,7 +22,7 @@ flowchart TD
     Sound --> Player["audio.AudioPlayer"]
 ```
 
-The arrows show **who calls whom and what comes back**, not just imports. [The entry point](src/_2048/__main__.py) opens a window. [Console](src/_2048/content_view.py) owns the current game, undo history, session best and view tree. [Game](src/_2048/game.py) knows nothing about windows, gestures, shaders or sound, so you can test the rules without launching the app.
+The arrows show **who calls whom and what comes back**, not just imports. [The entry point](src/_2048/__main__.py) opens a window. [Console](src/_2048/content_view.py) owns the current game, undo history and view tree. [Record](src/_2048/record.py) keeps the best score in a `Store`, which syncs with iCloud. [Game](src/_2048/game.py) knows nothing about windows, gestures, shaders or sound, so you can test the rules without launching the app.
 
 ## 2. Follow one swipe
 
@@ -97,6 +97,7 @@ flowchart TD
 | Artwork | [`tile()` and `chassis()`](art/draw.py) | Pillow draws gradients, masks and numbers ahead of time into [`src/_2048/images`](src/_2048/images); the game only [loads the files](src/_2048/metal.py), so it starts faster and doesn't need Pillow. After a change, run `art/draw.py` in PyPrompt to write them again. |
 | Animation and performance | [`animated_edges()`, `burst()` and `flash()`](src/_2048/lighting.py) | Only the two sky bands animate continuously. Bursts are short-lived and capped at three. The game still displays its artwork without Metal. |
 | GPU effects | [`ribbon`, `aurora`, `forgeLight` and `impact`](src/_2048/effects.metal) | Compare `time` for continuous movement with `progress` for a pulse triggered by gameplay. |
+| Best score | [`Record`](src/_2048/record.py) | A model in a `Store` is saved between launches and shared by your devices; assigning `best.score` stores it. |
 | Synthesized sound | [`render()` and `SoundBank`](src/_2048/sound.py) | Python mixes sine waves into WAV data. Players are prepared at startup and reused for moves, merges and wins. |
 
 ## 4. Small experiments
