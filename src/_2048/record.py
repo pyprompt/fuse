@@ -12,16 +12,22 @@ class Best:
 class Record:
     def __init__(self) -> None:
         self.store = Store('fuse.record')
-        # Two devices can each make one before they sync, so the highest counts.
-        self.best = max(self.store.fetch(Best), key=lambda best: best.score, default=None)
-        if self.best is None:
-            self.best = Best()
-            self.store.insert(self.best)
+        best = self.stored()
+        self.score = best.score if best else 0
 
-    @property
-    def score(self) -> int:
-        return self.best.score
+    def stored(self) -> Best | None:
+        # Two devices can each store one before they sync, so the highest counts.
+        return max(self.store.fetch(Best), key=lambda best: best.score, default=None)
 
     def update(self, score: int) -> None:
-        if score > self.best.score:
-            self.best.score = score
+        if score <= self.score:
+            return
+        # Read again: another device may have beaten it since.
+        best = self.stored()
+        if best is None:
+            self.store.insert(Best(score))
+        elif score > best.score:
+            best.score = score
+        else:
+            score = best.score
+        self.score = score
