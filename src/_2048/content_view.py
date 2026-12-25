@@ -2,6 +2,8 @@
 
 import platform
 
+import inputs
+from inputs import Key
 from views import *
 
 from _2048 import metal
@@ -81,6 +83,14 @@ class Console:
         self.pan = Pan(self.frame.overlay(self.board), on_end=self.swipe)
         self.content = self.build_watch_layout() if WATCH else self.build_layout()
         self.refresh()
+        self.listen()
+
+    def listen(self) -> None:
+        """Move with the arrow keys or WASD; Return or Space presses a dialog's first button."""
+        for key, step in STEPS.items():
+            inputs.on_key_down(key, lambda step=step: self.step(*step))
+        for key in (Key.RETURN, Key.SPACE):
+            inputs.on_key_down(key, self.accept)
 
     def build_watch_layout(self) -> View:
         """The score between Undo and New game, and the board in all of the space left."""
@@ -133,7 +143,7 @@ class Console:
             spacing=20,
         ).size(max_width=WIDTH).padding(16).size(max_width=float('inf'))  # Centered, also as it scrolls.
         # The last background() fills the window, under its bars, and stays put while the game scrolls.
-        return layout.button_style('plain').on_key(self.press).background(animated_edges(self.sky))
+        return layout.button_style('plain').background(animated_edges(self.sky))
 
     def sound_icon(self) -> View:
         symbol = 'speaker.wave.2.fill' if self.sounds.enabled else 'speaker.slash.fill'
@@ -291,13 +301,13 @@ class Console:
         self.sounds.play(cue, 1.12 if cue == 'merge' and old.streak else 1.0)
         animate(commit, duration=0.17)
 
-    def press(self, key: str) -> None:
-        """Move with the arrow keys or WASD; Return or Space presses a dialog's first button."""
-        if self.primary is not None:
-            if key in (Key.RETURN, Key.SPACE) and self.primary.action:
-                self.primary.action()
-        elif step := STEPS.get(key.lower()):
-            self.move(*step)
+    def step(self, dx: int, dy: int) -> None:
+        if not self.paused:
+            self.move(dx, dy)
+
+    def accept(self) -> None:
+        if self.primary is not None and self.primary.action:
+            self.primary.action()
 
     def swipe(self, translation: Vector2) -> None:
         """Move once a finger lifts, unless it barely moved or a dialog owns the board."""

@@ -53,7 +53,7 @@ sequenceDiagram
     end
 ```
 
-Start with `Console.swipe()`. `Pan` calls it once for each drag, with how far the finger moved, when it lifts. `Console.move()` chooses the direction. On the Mac, or with a keyboard, `on_key()` calls `Console.press()`, which makes the same move. In `Game.slide()`, `line_indices()` visits each row or column from the destination edge, so **one merge algorithm handles all four directions**.
+Start with `Console.swipe()`. `Pan` calls it once for each drag, with how far the finger moved, when it lifts. `Console.move()` chooses the direction. On the Mac, or with a keyboard, `inputs.on_key_down()` calls `Console.step()`, which makes the same move. In `Game.slide()`, `line_indices()` visits each row or column from the destination edge, so **one merge algorithm handles all four directions**.
 
 ### Try the rules without the UI
 
