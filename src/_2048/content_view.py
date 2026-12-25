@@ -17,8 +17,8 @@ SILVER = '#dbdcff'
 MAC = platform.system() == 'Darwin'
 WATCH = platform.system() == 'watchOS'
 MOVE = 'Use the arrow keys' if MAC else 'Swipe'
-# A new Mac window is wide but low: at this width, all of the game shows.
-WIDTH = 380 if MAC else 430
+# A new window is wide but low on the Mac and Vision Pro: at this width, all of the game shows.
+WIDTH = 380 if MAC or platform.system() == 'visionOS' else 430
 STEPS = {
     Key.UP: (0, -1), Key.DOWN: (0, 1), Key.LEFT: (-1, 0), Key.RIGHT: (1, 0),
     'w': (0, -1), 's': (0, 1), 'a': (-1, 0), 'd': (1, 0),
