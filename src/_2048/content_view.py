@@ -81,7 +81,7 @@ class Console:
         self.logo = illuminate(picture(metal.logo()), 2.0)
         self.sky = night_sky()
         self.pan = Pan(self.frame.overlay(self.board), on_end=self.swipe)
-        self.content = self.build_watch_layout() if WATCH else self.build_layout()
+        self.window = Window(self.build_watch_layout() if WATCH else self.build_layout())
         self.refresh()
         self.listen()
 
@@ -93,18 +93,12 @@ class Console:
             inputs.on_key_down(key, self.accept)
 
     def build_watch_layout(self) -> View:
-        """The score between Undo and New game, and the board in all of the space left."""
+        """The board in all of the space: the score is the window's title, New game its toolbar's button."""
         meter = HStack(*[spark.size(width=12, height=3) for spark in self.sparks], spacing=3)
-        header = HStack(
-            Button(Image.system('arrow.uturn.backward').foreground(SILVER).size(width=44, height=26), self.undo),
-            Spacer(),
-            VStack(self.score.font('headline').bold().foreground('#ffffff'), meter, spacing=1),
-            Spacer(),
-            Button(Image.system('arrow.clockwise').foreground(MINT).size(width=44, height=26), self.confirm),
-        )
-        layout = VStack(header, self.pan.overlay(self.dialog), spacing=4).padding(4, 'bottom')
+        layout = VStack(self.pan.overlay(self.dialog), meter, spacing=3).padding(4, 'bottom')
         # Over a rectangle, which takes just the screen's size, it never scrolls.
-        screen = Rectangle('#00000000').overlay(layout).ignores_safe_area('bottom')
+        screen = Rectangle('#00000000').overlay(layout).ignores_safe_area('bottom').toolbar(
+            Button(Image.system('arrow.clockwise'), self.confirm))
         return screen.button_style('plain').background(self.sky)
 
     def build_layout(self) -> View:
@@ -203,6 +197,8 @@ class Console:
                 self.pieces[i] = piece
         self.best = max(self.best, self.game.score)
         self.score.text = str(self.game.score)
+        if WATCH:
+            self.window.title = self.score.text
         self.record.text = str(self.best)
         self.status.text = message
         for i, spark in enumerate(self.sparks):
@@ -237,9 +233,12 @@ class Console:
                     Button(control('checkmark', 'Got it', True), self.close))
 
     def confirm(self) -> None:
-        self.prompt('New game?', 'Your current board will be cleared.',
-                    Button(control('arrow.clockwise', 'Restart', True), self.restart),
-                    Button(control('xmark', 'Cancel'), self.close))
+        buttons = [Button(control('arrow.clockwise', 'Restart', True), self.restart),
+                   Button(control('xmark', 'Cancel'), self.close)]
+        if WATCH and self.history:
+            # Its toolbar has room for one button.
+            buttons.insert(1, Button(control('arrow.uturn.backward', 'Undo'), self.undo))
+        self.prompt('New game?', 'Your current board will be cleared.', *buttons)
 
     def restore(self) -> None:
         self.close()
@@ -317,4 +316,3 @@ class Console:
 
 
 console = Console()
-content = console.content
