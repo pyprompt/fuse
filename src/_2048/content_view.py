@@ -12,6 +12,7 @@ from _2048.sound import SoundBank
 MINT = '#78f6e5'
 SILVER = '#dbdcff'
 MAC = platform.system() == 'Darwin'
+WATCH = platform.system() == 'watchOS'
 MOVE = 'Use the arrow keys' if MAC else 'Swipe'
 # A new Mac window is wide but low: at this width, all of the game shows.
 WIDTH = 380 if MAC else 430
@@ -40,8 +41,8 @@ def gauge(symbol: str, name: str, value: Text) -> View:
 
 
 def control(icon: str, title: str, primary: bool = False) -> View:
-    return Rectangle(MINT if primary else '#212246ed', 18).size(height=50).overlay(
-        HStack(Image.system(icon), Text(title), spacing=9).bold().font('headline').foreground(
+    return Rectangle(MINT if primary else '#212246ed', 18).size(height=34 if WATCH else 50).overlay(
+        HStack(Image.system(icon), Text(title), spacing=5 if WATCH else 9).bold().font('footnote' if WATCH else 'headline').foreground(
             '#0e1731' if primary else '#ecf2ff'
         )
     ).padding(1).background(Rectangle('#b0fff7' if primary else '#50507a', 19)).shadow(
@@ -78,8 +79,23 @@ class Console:
         self.logo = illuminate(picture(metal.logo()), 2.0)
         self.sky = night_sky()
         self.pan = Pan(self.frame.overlay(self.board), on_end=self.swipe)
-        self.content = self.build_layout()
+        self.content = self.build_watch_layout() if WATCH else self.build_layout()
         self.refresh()
+
+    def build_watch_layout(self) -> View:
+        """The score between Undo and New game, and the board in all of the space left."""
+        meter = HStack(*[spark.size(width=12, height=3) for spark in self.sparks], spacing=3)
+        header = HStack(
+            Button(Image.system('arrow.uturn.backward').foreground(SILVER).size(width=44, height=26), self.undo),
+            Spacer(),
+            VStack(self.score.font('headline').bold().foreground('#ffffff'), meter, spacing=1),
+            Spacer(),
+            Button(Image.system('arrow.clockwise').foreground(MINT).size(width=44, height=26), self.confirm),
+        )
+        layout = VStack(header, self.pan.overlay(self.dialog), spacing=4).padding(4, 'bottom')
+        # Over a rectangle, which takes just the screen's size, it never scrolls.
+        screen = Rectangle('#00000000').overlay(layout).ignores_safe_area('bottom')
+        return screen.button_style('plain').background(self.sky)
 
     def build_layout(self) -> View:
         """Compose the screen once. Only the board and readouts change per turn."""
@@ -194,6 +210,11 @@ class Console:
         self.primary = buttons[0]
         self.dialog.content.append(Rectangle('#080b10ee', 21).overlay(
             VStack(
+                Text(title).font('footnote').bold().foreground('#ffffff'),
+                *buttons,
+                spacing=6,
+            ).padding(6)
+            if WATCH else VStack(
                 Text(title).font('title').bold().foreground('#ffffff'),
                 Text(body).foreground(SILVER).font('subheadline'),
                 *buttons,

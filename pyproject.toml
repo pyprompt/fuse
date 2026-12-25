@@ -14,4 +14,4 @@ requires-version = ">=2.6.0"
 color = "purple"
 icon = "appicon.png"
 name = "FUSE 2048"
-platforms = ["ios", "mac"]
+platforms = ["ios", "mac", "watch"]

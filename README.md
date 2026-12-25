@@ -6,6 +6,8 @@ FUSE is a playable PyPrompt demo of how to turn a small Python game model into a
 
 **On the Mac:** Move with the arrow keys or **W A S D**. In a dialog, **Return** or **Space** presses its first button, such as *Play again*.
 
+**On Apple Watch:** The board fills the screen, with the score between *Undo* and *New game*. Swipe on the board. The Metal effects stay on the bigger screens.
+
 ## 1. How the app fits together
 
 ```mermaid
