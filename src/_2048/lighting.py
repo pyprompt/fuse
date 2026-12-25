@@ -6,8 +6,9 @@ from views import Effect, Percent, Rectangle, ShaderLibrary, View, ZStack
 library: ShaderLibrary | None
 try:
     library = ShaderLibrary(path=str(Path(__file__).with_name('effects.metal')))
-except (RuntimeError, ValueError):
-    library = None  # The simulator can't compile them: plain artwork.
+except RuntimeError:
+    # The simulator can't compile them and Apple Watch has no Metal: plain artwork.
+    library = None
 
 
 def night_sky() -> View:
