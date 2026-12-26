@@ -3,18 +3,12 @@ from pathlib import Path
 
 from views import Effect, Percent, Rectangle, ShaderLibrary, View, ZStack
 
-# The board and tiles also work without Metal. Effects start off because some
-# devices draw nothing through the shaders; None here means plain artwork.
-library: ShaderLibrary | None = None
-
-
-def toggle_effects() -> None:
-    global library
-    try:
-        library = None if library is not None else ShaderLibrary(
-            path=str(Path(__file__).with_name('effects.metal')))
-    except (RuntimeError, ValueError):
-        library = None  # The simulator and some devices can't compile them.
+library: ShaderLibrary | None
+try:
+    library = ShaderLibrary(path=str(Path(__file__).with_name('effects.metal')))
+except RuntimeError:
+    # The simulator can't compile them and Apple Watch has no Metal: plain artwork.
+    library = None
 
 
 def night_sky() -> View:

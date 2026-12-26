@@ -1,16 +1,28 @@
-"""FUSE screen. Follow Console.poll → move → Game.slide → refresh for one turn."""
+"""FUSE screen. Follow Console.swipe or press → move → Game.slide → refresh for one turn."""
 
-import asyncio
+import platform
 
+import inputs
+from inputs import Key
 from views import *
 
-from _2048 import lighting, metal
+from _2048 import metal
 from _2048.game import BONUS_STREAK, GOAL, SIDE, Game
 from _2048.lighting import animated_edges, burst, flash, illuminate, night_sky
+from _2048.record import Record
 from _2048.sound import SoundBank
 
 MINT = '#78f6e5'
 SILVER = '#dbdcff'
+MAC = platform.system() == 'Darwin'
+WATCH = platform.system() == 'watchOS'
+MOVE = 'Use the arrow keys' if MAC else 'Swipe'
+# A new window is wide but low on the Mac and Vision Pro: at this width, all of the game shows.
+WIDTH = 380 if MAC or platform.system() == 'visionOS' else 430
+STEPS = {
+    Key.UP: (0, -1), Key.DOWN: (0, 1), Key.LEFT: (-1, 0), Key.RIGHT: (1, 0),
+    'w': (0, -1), 's': (0, 1), 'a': (-1, 0), 'd': (1, 0),
+}
 
 
 def picture(data: bytes) -> Image:
@@ -32,8 +44,8 @@ def gauge(symbol: str, name: str, value: Text) -> View:
 
 
 def control(icon: str, title: str, primary: bool = False) -> View:
-    return Rectangle(MINT if primary else '#212246ed', 18).size(height=50).overlay(
-        HStack(Image.system(icon), Text(title), spacing=9).bold().font('headline').foreground(
+    return Rectangle(MINT if primary else '#212246ed', 18).size(height=34 if WATCH else 50).overlay(
+        HStack(Image.system(icon), Text(title), spacing=5 if WATCH else 9).bold().font('footnote' if WATCH else 'headline').foreground(
             '#0e1731' if primary else '#ecf2ff'
         )
     ).padding(1).background(Rectangle('#b0fff7' if primary else '#50507a', 19)).shadow(
@@ -52,34 +64,49 @@ class Console:
     def __init__(self) -> None:
         self.game = Game()
         self.history: list[Game] = []
-        self.best = 0
+        self.best = Record()
         self.paused = False
-        self.running = False
         self.score = Text('0')
         self.record = Text('0')
         self.status = Text('')
         self.sparks = [Rectangle('#424566', 3) for _ in range(BONUS_STREAK)]
         self.tiles = ZStack()
         self.dialog = ZStack()
+        self.primary: Button | None = None
         self.pieces: dict[int, Transform] = {}
         self.sounds = SoundBank()
         self.speaker = Button(self.sound_icon(), self.toggle_sound)
-        self.wand = Button(self.effects_icon(), self.toggle_effects)
         self.effects = ZStack()
         self.board = SizeContainer(ZStack(self.tiles, self.effects))
-        self.pan = Pan(self.board)
-        self.crest = ZStack()
-        self.backdrop = ZStack()
-        self.content = self.build_layout()
-        self.light()
+        self.frame = illuminate(picture(metal.chassis()), 0.0)
+        self.logo = illuminate(picture(metal.logo()), 2.0)
+        self.sky = night_sky()
+        self.pan = Pan(self.frame.overlay(self.board), on_end=self.swipe)
+        self.window = Window(self.build_watch_layout() if WATCH else self.build_layout())
         self.refresh()
+        self.listen()
+
+    def listen(self) -> None:
+        """Move with the arrow keys or WASD; Return or Space presses a dialog's first button."""
+        for key, step in STEPS.items():
+            inputs.on_key_down(key, lambda step=step: self.step(*step))
+        for key in (Key.RETURN, Key.SPACE):
+            inputs.on_key_down(key, self.accept)
+
+    def build_watch_layout(self) -> View:
+        """The board in all of the space: the score is the window's title, New game its toolbar's button."""
+        meter = HStack(*[spark.size(width=12, height=3) for spark in self.sparks], spacing=3)
+        layout = VStack(self.pan.overlay(self.dialog), meter, spacing=3).padding(4, 'bottom')
+        # Over a rectangle, which takes just the screen's size, it never scrolls.
+        screen = Rectangle('#00000000').overlay(layout).ignores_safe_area('bottom').toolbar(
+            Button(Image.system('arrow.clockwise'), self.confirm))
+        return screen.button_style('plain').background(self.sky)
 
     def build_layout(self) -> View:
         """Compose the screen once. Only the board and readouts change per turn."""
         header = HStack(
-            self.crest,
+            self.logo.size(width=184, height=48).shadow(4, '#000000cc', y=4),
             Spacer(),
-            self.wand,
             self.speaker,
             Button(Image.system('questionmark.circle').font('title2').foreground(SILVER).padding(9), self.help),
         )
@@ -109,9 +136,9 @@ class Console:
             ).padding(4, 'horizontal'),
             deck,
             spacing=20,
-        ).size(max_width=430).padding(16)
+        ).size(max_width=WIDTH).padding(16).size(max_width=float('inf'))  # Centered, also as it scrolls.
         # The last background() fills the window, under its bars, and stays put while the game scrolls.
-        return layout.button_style('plain').on_appear(self.poll).background(self.backdrop)
+        return layout.button_style('plain').background(animated_edges(self.sky))
 
     def sound_icon(self) -> View:
         symbol = 'speaker.wave.2.fill' if self.sounds.enabled else 'speaker.slash.fill'
@@ -120,29 +147,6 @@ class Console:
     def toggle_sound(self) -> None:
         self.sounds.toggle()
         self.speaker.label = self.sound_icon()
-
-    def effects_icon(self) -> View:
-        color = MINT if lighting.library is not None else '#6b6d99'
-        return Image.system('sparkles').font('headline').foreground(color).size(width=44, height=44)
-
-    def toggle_effects(self) -> None:
-        wanted = lighting.library is None
-        lighting.toggle_effects()
-        self.wand.label = self.effects_icon()
-        self.light()
-        failed = wanted and lighting.library is None
-        self.refresh("This device can't draw the effects" if failed else self.status.text)
-
-    def light(self) -> None:
-        """Wrap the logo, board and sky in Metal effects, or show them plain."""
-        self.frame = illuminate(picture(metal.chassis()), 0.0)
-        self.logo = illuminate(picture(metal.logo()), 2.0)
-        self.sky = night_sky()
-        self.pan.content = self.frame.overlay(self.board)
-        self.crest.content.clear()
-        self.crest.content.append(self.logo.size(width=184, height=48).shadow(4, '#000000cc', y=4))
-        self.backdrop.content.clear()
-        self.backdrop.content.append(animated_edges(self.sky))
 
     def merge_tile(self, dest: int, bonus: bool) -> None:
         """Keep the first tile's position animation, replacing only its face."""
@@ -175,7 +179,7 @@ class Console:
                 node.y = offset(dest // SIDE)
             self.pieces[dest] = node
 
-    def refresh(self, message: str = 'Swipe to fuse matching tiles',
+    def refresh(self, message: str = f'{MOVE} to fuse matching tiles',
                 paths: dict[int, int] | None = None, bonus: bool = False) -> None:
         if paths is None:
             # Initial display, restart and undo have no movement map.
@@ -192,23 +196,32 @@ class Console:
                 piece = surface.size(width=side, height=side).transform(offset(i % SIDE), offset(i // SIDE))
                 self.tiles.content.append(piece)
                 self.pieces[i] = piece
-        self.best = max(self.best, self.game.score)
+        self.best.update(self.game.score)
         self.score.text = str(self.game.score)
-        self.record.text = str(self.best)
+        if WATCH:
+            self.window.title = self.score.text
+        self.record.text = str(self.best.score)
         self.status.text = message
         for i, spark in enumerate(self.sparks):
             spark.color = MINT if i < self.game.streak else '#424566'
 
     def close(self) -> None:
         self.paused = False
+        self.primary = None
         self.dialog.content.clear()
 
     def prompt(self, title: str, body: str, *buttons: Button) -> None:
-        # Pause swipe handling while the dialog owns the board.
+        # Pause swipes and moving keys while the dialog owns the board.
         self.close()
         self.paused = True
+        self.primary = buttons[0]
         self.dialog.content.append(Rectangle('#080b10ee', 21).overlay(
             VStack(
+                Text(title).font('footnote').bold().foreground('#ffffff'),
+                *buttons,
+                spacing=6,
+            ).padding(6)
+            if WATCH else VStack(
                 Text(title).font('title').bold().foreground('#ffffff'),
                 Text(body).foreground(SILVER).font('subheadline'),
                 *buttons,
@@ -217,13 +230,18 @@ class Console:
         ))
 
     def help(self) -> None:
-        self.prompt('How to play', 'Swipe to slide every tile. Equal metals fuse into one twice the value. Forge 2048 to win.\n\nMerge on three consecutive moves to fill the flame meter and spawn a bonus 8.',
+        self.prompt('How to play', f'{MOVE} to slide every tile. Equal metals fuse into one twice the value. Forge 2048 to win.\n\nMerge on three consecutive moves to fill the flame meter and spawn a bonus 8.',
                     Button(control('checkmark', 'Got it', True), self.close))
 
     def confirm(self) -> None:
-        self.prompt('New game?', 'Your current board will be cleared.',
-                    Button(control('arrow.clockwise', 'Restart', True), self.restart),
-                    Button(control('xmark', 'Cancel'), self.close))
+        buttons = [Button(control('arrow.clockwise', 'Restart', True), self.restart),
+                   Button(control('xmark', 'Cancel'), self.close)]
+        if WATCH and self.history:
+            # Its toolbar has room for one button.
+            buttons.insert(1, Button(control('arrow.uturn.backward', 'Undo'), self.undo))
+        # The Watch has no other place for the best score, and Restart says what it's about.
+        title = f'Best: {self.best.score}' if WATCH else 'New game?'
+        self.prompt(title, 'Your current board will be cleared.', *buttons)
 
     def restore(self) -> None:
         self.close()
@@ -257,7 +275,7 @@ class Console:
         bonus = bool(gain and old.streak == BONUS_STREAK - 1)
         won = max(old.cells) < GOAL <= max(game.cells)
         locked = game.locked()
-        message = 'Swipe to fuse matching tiles'
+        message = f'{MOVE} to fuse matching tiles'
         if bonus:
             message = f'+{gain}   •   Bonus 8 forged!'
         elif gain:
@@ -285,26 +303,19 @@ class Console:
         self.sounds.play(cue, 1.12 if cue == 'merge' and old.streak else 1.0)
         animate(commit, duration=0.17)
 
-    async def poll(self) -> None:
-        """Handle at most one move per drag, even if the finger stays down."""
-        if self.running:
-            return
-        self.running = True
-        handled = False
-        try:
-            while True:
-                delta = self.pan.consume_delta()
-                drag = self.pan.translation
-                dx, dy = delta if drag is None else drag
-                if not self.paused and not handled and max(abs(dx),abs(dy)) >= 18:
-                    handled = True
-                    self.move(dx, dy)
-                if drag is None:
-                    handled = False
-                await asyncio.sleep(1/90)
-        finally:
-            self.running = False
+    def step(self, dx: int, dy: int) -> None:
+        if not self.paused:
+            self.move(dx, dy)
+
+    def accept(self) -> None:
+        if self.primary is not None and self.primary.action:
+            self.primary.action()
+
+    def swipe(self, translation: Vector2) -> None:
+        """Move once a finger lifts, unless it barely moved or a dialog owns the board."""
+        dx, dy = translation
+        if not self.paused and max(abs(dx), abs(dy)) >= 18:
+            self.move(dx, dy)
 
 
 console = Console()
-content = console.content
