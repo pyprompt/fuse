@@ -1,6 +1,6 @@
 [project]
 name = "FUSE 2048"
-version = "0.1.2"
+version = "0.1.2a1"
 description = "FUSE is a night-sky take on 2048. Swipe or use the arrow keys to merge matching tiles, build streaks, and earn bonus tiles under an animated aurora."
 readme = "README.md"
 requires-python = ">=3.15"
