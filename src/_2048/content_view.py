@@ -18,6 +18,7 @@ MAC = platform.system() == 'Darwin'
 WATCH = platform.system() == 'watchOS'
 # The remote's arrows move the tiles there, so it can't reach a button: its click presses a dialog's first.
 TV = platform.system() == 'tvOS'
+TV_BOARD = 900  # Of the 960 points between a TV's safe areas.
 MOVE = 'Use the arrow keys' if MAC else 'Swipe'
 # A new window is wide but low on the Mac and Vision Pro: at this width, all of the game shows.
 WIDTH = 380 if MAC or platform.system() == 'visionOS' else 430
@@ -38,7 +39,7 @@ def label(text: str) -> View:
 
 
 def gauge(symbol: str, name: str, value: Text) -> View:
-    return Rectangle('#00000000').size(height=68).overlay(VStack(
+    return Rectangle('#00000000').size(height=150 if TV else 68).overlay(VStack(
         HStack(Image.system(symbol).foreground(MINT), label(name), spacing=5).font('caption'),
         value.font('title2').bold().foreground('#ffffff'),
         spacing=4,
@@ -84,7 +85,7 @@ class Console:
         self.logo = illuminate(picture(metal.logo()), 2.0)
         self.sky = night_sky()
         self.pan = Pan(self.frame.overlay(self.board), on_end=self.swipe)
-        self.window = Window(self.build_watch_layout() if WATCH else self.build_layout())
+        self.window = Window(self.build_watch_layout() if WATCH else self.build_tv_layout() if TV else self.build_layout())
         self.refresh()
         self.listen()
 
@@ -104,15 +105,40 @@ class Console:
             Button(Image.system('arrow.clockwise'), self.confirm))
         return screen.button_style('plain').background(self.sky)
 
+    def build_tv_layout(self) -> View:
+        """The board as high as the screen, and beside it what the remote can't press: no buttons."""
+        metrics = VStack(
+            gauge('bolt.fill', 'SCORE', self.score),
+            Rectangle('#39414c').size(height=1),
+            gauge('trophy.fill', 'BEST', self.record),
+            Rectangle('#39414c').size(height=1),
+            gauge('scope', 'GOAL', Text('2048')),
+            spacing=0,
+        ).background(Rectangle('#171838ed', 30)).padding(1).background(Rectangle('#8885cb66', 31))
+        meter = HStack(
+            Image.system('flame.fill').foreground('#d5acff'),
+            *[spark.size(width=44, height=12) for spark in self.sparks],
+            spacing=10,
+        )
+        side = VStack(
+            self.logo.size(width=368, height=96).shadow(4, '#000000cc', y=4),
+            metrics,
+            meter,
+            # Two lines high, so nothing moves as the text changes.
+            Rectangle('#00000000').size(height=100).overlay(self.status.font('subheadline').foreground(SILVER)),
+            spacing=36,
+        ).size(width=480)
+        board = self.pan.background(Rectangle('#080622', 72).shadow(10, '#08062299', y=6)).overlay(self.dialog)
+        layout = HStack(board.size(width=TV_BOARD, height=TV_BOARD), side, spacing=90)
+        return layout.size(max_width=float('inf')).button_style('plain').background(animated_edges(self.sky))
+
     def build_layout(self) -> View:
         """Compose the screen once. Only the board and readouts change per turn."""
         header = HStack(
             self.logo.size(width=184, height=48).shadow(4, '#000000cc', y=4),
             Spacer(),
-            *([] if TV else [
-                self.speaker,
-                Button(Image.system('questionmark.circle').font('title2').foreground(SILVER).padding(9), self.help),
-            ]),
+            self.speaker,
+            Button(Image.system('questionmark.circle').font('title2').foreground(SILVER).padding(9), self.help),
         )
         metrics = HStack(
             gauge('bolt.fill', 'SCORE', self.score),
@@ -138,7 +164,7 @@ class Console:
                 *[spark.size(width=15,height=6) for spark in self.sparks],
                 spacing=4,
             ).padding(4, 'horizontal'),
-            *([] if TV else [deck]),
+            deck,
             spacing=20,
         ).size(max_width=WIDTH).padding(16).size(max_width=float('inf'))  # Centered, also as it scrolls.
         # The last background() fills the window, under its bars, and stays put while the game scrolls.
@@ -221,7 +247,7 @@ class Console:
         self.primary = buttons[0]
         if TV:
             buttons = buttons[:1]
-        self.dialog.content.append(Rectangle('#080b10ee', 21).overlay(
+        self.dialog.content.append(Rectangle('#080b10ee', 72 if TV else 21).overlay(
             VStack(
                 Text(title).font('footnote').bold().foreground('#ffffff'),
                 *buttons,
