@@ -16,6 +16,8 @@ MINT = '#78f6e5'
 SILVER = '#dbdcff'
 MAC = platform.system() == 'Darwin'
 WATCH = platform.system() == 'watchOS'
+# The remote's arrows move the tiles there, so it can't reach a button: its click presses a dialog's first.
+TV = platform.system() == 'tvOS'
 MOVE = 'Use the arrow keys' if MAC else 'Swipe'
 # A new window is wide but low on the Mac and Vision Pro: at this width, all of the game shows.
 WIDTH = 380 if MAC or platform.system() == 'visionOS' else 430
@@ -107,8 +109,10 @@ class Console:
         header = HStack(
             self.logo.size(width=184, height=48).shadow(4, '#000000cc', y=4),
             Spacer(),
-            self.speaker,
-            Button(Image.system('questionmark.circle').font('title2').foreground(SILVER).padding(9), self.help),
+            *([] if TV else [
+                self.speaker,
+                Button(Image.system('questionmark.circle').font('title2').foreground(SILVER).padding(9), self.help),
+            ]),
         )
         metrics = HStack(
             gauge('bolt.fill', 'SCORE', self.score),
@@ -134,7 +138,7 @@ class Console:
                 *[spark.size(width=15,height=6) for spark in self.sparks],
                 spacing=4,
             ).padding(4, 'horizontal'),
-            deck,
+            *([] if TV else [deck]),
             spacing=20,
         ).size(max_width=WIDTH).padding(16).size(max_width=float('inf'))  # Centered, also as it scrolls.
         # The last background() fills the window, under its bars, and stays put while the game scrolls.
@@ -215,6 +219,8 @@ class Console:
         self.close()
         self.paused = True
         self.primary = buttons[0]
+        if TV:
+            buttons = buttons[:1]
         self.dialog.content.append(Rectangle('#080b10ee', 21).overlay(
             VStack(
                 Text(title).font('footnote').bold().foreground('#ffffff'),
