@@ -1,5 +1,6 @@
 """FUSE screen. Follow Console.swipe or press → move → Game.slide → refresh for one turn."""
 
+import asyncio
 import platform
 
 import inputs
@@ -12,6 +13,8 @@ from _2048.lighting import animated_edges, burst, flash, illuminate, night_sky
 from _2048.record import Record
 from _2048.sound import SoundBank
 
+TILE = metal.TILE_PX * 100 / metal.BOARD_PX  # Percent of the board.
+SLIDE = 0.17  # Seconds a move takes.
 MINT = '#78f6e5'
 SILVER = '#dbdcff'
 MAC = platform.system() == 'Darwin'
@@ -178,19 +181,35 @@ class Console:
         self.sounds.toggle()
         self.speaker.label = self.sound_icon()
 
-    def merge_tile(self, dest: int, bonus: bool) -> None:
-        """Keep the first tile's position animation, replacing only its face."""
+    def merge_tile(self, dest: int, other: Transform, bonus: bool) -> None:
+        """Once `other` has slid onto the tile at `dest`, keep that one, with a new face and a pop."""
         value = self.game.cells[dest]
         row, column = divmod(dest, SIDE)
         burst(self.effects, offset(column), offset(row), value.bit_length(), bonus or value >= GOAL)
         box = self.pieces[dest].content
         face = picture(metal.tile(value))
-        if isinstance(box.content, Effect):
-            box.content.content = face
-            flash(box.content)
-        else:
-            # Without Metal the image sits directly inside the sizing wrapper.
-            box.content = face
+
+        def resize(scale: float) -> None:
+            box.width = box.height = Percent(TILE * scale)
+
+        def land() -> None:
+            if other in self.tiles.content:  # Not after an undo or restart.
+                self.tiles.content.remove(other)
+            if isinstance(box.content, Effect):
+                box.content.content = face
+            else:
+                # Without Metal the image sits directly inside the sizing wrapper.
+                box.content = face
+
+        def grow() -> None:
+            resize(1.18)
+            if isinstance(box.content, Effect):
+                flash(box.content)
+
+        loop = asyncio.get_running_loop()
+        loop.call_later(SLIDE, land)
+        loop.call_later(SLIDE, lambda: animate(grow, duration=.08))
+        loop.call_later(SLIDE + .09, lambda: animate(lambda: resize(1), duration=.14))
 
     def slide_tiles(self, paths: dict[int, int], bonus: bool) -> None:
         """Translate the model's move map into changes to existing views."""
@@ -198,16 +217,15 @@ class Console:
         self.pieces = {}
         for source, dest in paths.items():
             node = previous[source]
-            if dest in self.pieces:
-                # The second source disappears into the first at this cell.
-                self.tiles.content.remove(node)
-                self.merge_tile(dest, bonus)
-                continue
             if source % SIDE != dest % SIDE:
                 node.x = offset(dest % SIDE)
             if source // SIDE != dest // SIDE:
                 node.y = offset(dest // SIDE)
-            self.pieces[dest] = node
+            if dest in self.pieces:
+                # Both sources slide here; the first stays.
+                self.merge_tile(dest, node, bonus)
+            else:
+                self.pieces[dest] = node
 
     def refresh(self, message: str = f'{MOVE} to fuse matching tiles',
                 paths: dict[int, int] | None = None, bonus: bool = False) -> None:
@@ -221,9 +239,8 @@ class Console:
         # After a normal move only the newly spawned tile needs a view.
         for i, value in enumerate(self.game.cells):
             if value and i not in self.pieces:
-                side = Percent(metal.TILE_PX * 100 / metal.BOARD_PX)
                 surface = illuminate(picture(metal.tile(value)), 1.0)
-                piece = surface.size(width=side, height=side).transform(offset(i % SIDE), offset(i // SIDE))
+                piece = surface.size(width=Percent(TILE), height=Percent(TILE)).transform(offset(i % SIDE), offset(i // SIDE))
                 self.tiles.content.append(piece)
                 self.pieces[i] = piece
         self.best.update(self.game.score)
@@ -333,7 +350,7 @@ class Console:
         if won or locked:
             cue = 'win' if won else 'locked'
         self.sounds.play(cue, 1.12 if cue == 'merge' and old.streak else 1.0)
-        animate(commit, duration=0.17)
+        animate(commit, duration=SLIDE)
 
     def step(self, dx: int, dy: int) -> None:
         if not self.paused:
